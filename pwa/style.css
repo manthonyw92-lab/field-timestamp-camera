@@ -470,3 +470,6 @@ html, body {
 #gallery-status:not(:empty) { padding: 8px 16px; color: white; }
 .modal-backdrop { overflow-y: auto; }
 .modal { margin-block: auto; }
+
+.camera-tools { max-width: calc(100% - 24px); flex-wrap: wrap; justify-content: flex-end; }
+#lens { max-width: 135px; min-height: 44px; color: white; background: #17202aeb; border-radius: 12px; }

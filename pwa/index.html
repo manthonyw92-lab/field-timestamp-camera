@@ -26,6 +26,9 @@
       <video id="preview" autoplay playsinline muted></video>
 
       <div class="camera-tools">
+        <select id="lens" aria-label="Camera lens" hidden></select>
+        <button id="phone-btn">Phone camera</button>
+        <input id="phone-file" type="file" accept="image/*" capture="environment" hidden>
         <button id="flash-btn" disabled aria-pressed="false">Light</button>
         <button id="bg-btn" title="Change timestamp background">Stamp · Dark</button>
       </div>
@@ -91,7 +94,7 @@
       <span id="gallery-count">0 photos</span>
       <div class="gallery-actions">
         <button id="share-all-btn"  class="panel-btn primary">Share All</button>
-        <button id="save-device-btn" class="panel-btn save">Save to Device</button>
+        <button id="save-device-btn" class="panel-btn save">Download ZIP</button>
         <button id="clear-all-btn"  class="panel-btn danger">Clear</button>
         <button id="close-gallery-btn" class="panel-btn icon">Camera</button>
       </div>

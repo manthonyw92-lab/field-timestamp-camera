@@ -1,11 +1,12 @@
 'use strict';
 
-const CACHE = 'ftc-pwa-v2';
+const CACHE = 'ftc-pwa-v3';
 const STATIC = [
   './',
   './index.html',
   './style.css',
   './app.js',
+  './vendor/client-zip.mjs',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
