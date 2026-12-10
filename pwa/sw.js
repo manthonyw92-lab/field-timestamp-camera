@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE = 'ftc-pwa-v1';
+const CACHE = 'ftc-pwa-v2';
 const STATIC = [
   './',
   './index.html',
@@ -22,7 +22,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k.startsWith('ftc-pwa-') && k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

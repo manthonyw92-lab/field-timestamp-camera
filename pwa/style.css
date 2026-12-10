@@ -428,3 +428,45 @@ html, body {
   padding: 60px 20px;
   font-size: 15px;
 }
+
+.camera-tools {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: 12px;
+  display: flex;
+  gap: 6px;
+  z-index: 15;
+}
+.camera-tools button, #controls .ctrl-btn:not(.shutter-btn) {
+  width: auto;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #ffffff38;
+  border-radius: 24px;
+  background: #17202aeb;
+  color: white;
+  font: 600 14px system-ui, sans-serif;
+  cursor: pointer;
+}
+.camera-tools button:disabled { display: none; }
+.camera-tools button[aria-pressed="true"], #controls #job-btn.active {
+  border-color: #f5a623;
+}
+#controls {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  justify-items: center;
+}
+#status-bar {
+  top: calc(max(12px, env(safe-area-inset-top)) + 52px);
+  max-width: 92%;
+  white-space: normal;
+  text-align: center;
+}
+#zoom-pill { border: 1px solid #ffffff38; min-height: 44px; }
+.gallery-header, .gallery-actions { flex-wrap: wrap; }
+.gallery-actions .panel-btn { min-height: 44px; }
+.panel-btn:disabled { opacity: .4; }
+#gallery-status:not(:empty) { padding: 8px 16px; color: white; }
+.modal-backdrop { overflow-y: auto; }
+.modal { margin-block: auto; }

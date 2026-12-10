@@ -29,7 +29,7 @@ let maxZoom        = 8;
 let hwZoom         = false;   // true = hardware zoom via applyConstraints
 
 const BG_MODES = ['black', 'white', 'none'];
-const BG_ICONS = { black: '■', white: '□', none: '◇' };
+const BG_LABELS = { black: 'Dark', white: 'Light', none: 'Clear' };
 
 // ─── DOM refs ─────────────────────────────────────────────────────────────────
 let video, overlayDiv, overlayTextEl, shutterBtn, flashBtn, bgBtn,
@@ -60,12 +60,12 @@ document.addEventListener('DOMContentLoaded', () => {
   jobInput       = document.getElementById('job-input');
   crewInput      = document.getElementById('crew-input');
 
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    showStatus('Camera requires HTTPS — open via https://', 0);
-    return;
+  video.addEventListener('loadeddata', () => { shutterBtn.disabled = false; });
+  if (navigator.mediaDevices?.getUserMedia) {
+    initCamera();
+  } else {
+    showStatus('Camera unavailable. Open this app over HTTPS.', 0);
   }
-
-  initCamera();
   initGPS();
   initDrag();
   initDoubleTap();
@@ -269,11 +269,12 @@ function buildLines() {
   if (gpsPosition) {
     const { latitude: lat, longitude: lon } = gpsPosition.coords;
     lines.push(`${Math.abs(lat).toFixed(5)}° ${lat >= 0 ? 'N' : 'S'},  ${Math.abs(lon).toFixed(5)}° ${lon >= 0 ? 'E' : 'W'}`);
-    const addr = activeAddress();
-    if (addr) lines.push(addr);
+
   } else {
-    lines.push('Acquiring GPS…');
+    if (!addressOverride) lines.push('Acquiring GPS…');
   }
+  const addr = activeAddress();
+  if (addr) lines.push(addr);
   return lines;
 }
 
@@ -281,7 +282,7 @@ function updateOverlayPreview() {
   const lines = buildLines();
   const addr  = activeAddress();
   const html = lines.map((l, i) => {
-    const isAddrLine = gpsPosition && addr && i === lines.length - 1 && l === addr;
+    const isAddrLine = addr && i === lines.length - 1 && l === addr;
     if (isAddrLine) {
       return `<div class="addr-line">${esc(l)}<span class="edit-addr" id="edit-addr-btn">✏</span></div>`;
     }
@@ -391,6 +392,9 @@ function resetToGpsAddress() {
 function openJobModal() {
   jobInput.value  = jobName;
   crewInput.value = crewName;
+  const address = document.getElementById('job-address');
+  address.value = addressOverride || '';
+  address.placeholder = reverseAddress || 'Use GPS address';
   jobModal.classList.remove('hidden');
   setTimeout(() => jobInput.focus(), 50);
 }
@@ -402,6 +406,7 @@ function closeJobModal() {
 }
 
 function saveJobInfo() {
+  addressOverride = document.getElementById('job-address').value.trim() || null;
   jobName  = jobInput.value.trim();
   crewName = crewInput.value.trim();
   localStorage.setItem('ftc_job_name',  jobName);
@@ -465,6 +470,7 @@ function updateGalleryBadge() {
 }
 
 function openGallery() {
+  document.getElementById('gallery-status').textContent = '';
   renderGalleryGrid();
   galleryPanel.classList.remove('hidden');
 }
@@ -476,6 +482,9 @@ function closeGallery() {
 function renderGalleryGrid() {
   galleryCount.textContent = capturedPhotos.length + (capturedPhotos.length === 1 ? ' photo' : ' photos');
 
+  for (const id of ['save-device-btn', 'share-all-btn', 'clear-all-btn']) {
+    document.getElementById(id).disabled = capturedPhotos.length === 0;
+  }
   if (capturedPhotos.length === 0) {
     galleryGrid.innerHTML = '<div class="gallery-empty">No photos yet.<br>Take some shots first.</div>';
     return;
@@ -682,19 +691,22 @@ async function toggleFlash() {
   flashOn = !flashOn;
   try {
     await mediaStream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: flashOn }] });
-    flashBtn.classList.toggle('active', flashOn);
+    flashBtn.setAttribute('aria-pressed', String(flashOn));
   } catch (_) { flashOn = !flashOn; }
 }
 
 function cycleBg() {
   const i = BG_MODES.indexOf(overlayBg);
   overlayBg = BG_MODES[(i + 1) % BG_MODES.length];
-  bgBtn.textContent     = BG_ICONS[overlayBg];
+  bgBtn.textContent     = 'Stamp · ' + BG_LABELS[overlayBg];
   overlayDiv.dataset.bg = overlayBg;
 }
 
 let statusTimer;
 function showStatus(msg, ms) {
+  if (!galleryPanel.classList.contains('hidden')) {
+    document.getElementById('gallery-status').textContent = msg;
+  }
   statusBar.textContent   = msg;
   statusBar.style.opacity = '1';
   clearTimeout(statusTimer);
