@@ -12,6 +12,7 @@ let galleryReady = false;
 let saving = false;
 let exporting = false;
 let switching = false;
+let cameraRequest = 0;
 let mediaStream    = null;
 let overlayAnchor  = { x: 0.02, y: 0.70 };
 let overlayBg      = 'black';   // 'black' | 'white' | 'none'
@@ -19,7 +20,7 @@ let flashOn        = false;
 let torchSupported = false;
 let gpsPosition    = null;
 let reverseAddress = null;   // from GPS/Nominatim
-let addressOverride = null;  // manually typed by user (null = use GPS address)
+let addressOverride = localStorage.getItem('ftc_address_override');  // manually typed by user (null = use GPS address)
 let geocodePending = false;
 let capturedPhotos = [];     // { blob, filename, objectUrl }
 
@@ -67,12 +68,43 @@ document.addEventListener('DOMContentLoaded', () => {
 
   video.addEventListener('loadeddata', updateShutter);
   const phoneFile = document.getElementById('phone-file');
-  document.getElementById('phone-btn').disabled = true;
-  document.getElementById('phone-btn').onclick = () => phoneFile.click();
+  const resume = document.getElementById('resume-camera');
+  let restorePreview = false;
+  let previousLens;
+  function returnToPreview() {
+    resume.hidden = true;
+    if (statusBar.textContent.startsWith('If the phone camera')) statusBar.style.opacity = '0';
+    if (!restorePreview) return;
+    restorePreview = false;
+    initCamera(previousLens);
+  }
+  phoneFile.addEventListener('click', () => {
+    if (resume.hidden) {
+      restorePreview = !!(mediaStream || switching);
+      previousLens = mediaStream?.getVideoTracks()[0]?.getSettings().deviceId;
+    }
+    ++cameraRequest;
+    switching = false;
+    mediaStream?.getTracks().forEach(track => track.stop());
+    mediaStream = null;
+    video.srcObject = null;
+    updateShutter();
+    document.getElementById('lens').disabled = true;
+    flashBtn.disabled = true;
+    resume.hidden = false;
+    showStatus('If the phone camera stays closed, open this page in Chrome or tap Resume preview.', 0);
+  });
+  resume.onclick = () => {
+    restorePreview = !!navigator.mediaDevices?.getUserMedia;
+    returnToPreview();
+  };
+  phoneFile.oncancel = returnToPreview;
   phoneFile.onchange = async () => {
     const file = phoneFile.files[0];
     phoneFile.value = '';
-    if (file) await capturePhoto(file);
+    try {
+      if (file) await capturePhoto(file);
+    } finally { returnToPreview(); }
   };
   document.getElementById('lens').onchange = event => initCamera(event.target.value);
   restoreGallery().catch(() => {
@@ -131,6 +163,7 @@ function updateShutter() {
 }
 
 async function initCamera(deviceId, fallback = true) {
+  const request = ++cameraRequest;
   const lens = document.getElementById('lens');
   const previous = mediaStream?.getVideoTracks()[0]?.getSettings().deviceId;
   switching = true;
@@ -144,7 +177,7 @@ async function initCamera(deviceId, fallback = true) {
   flashBtn.setAttribute('aria-pressed', 'false');
   updateShutter();
   try {
-    mediaStream = await navigator.mediaDevices.getUserMedia({
+    const stream = await navigator.mediaDevices.getUserMedia({
       video: {
         ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: { ideal: 'environment' } }),
         width:  { ideal: 4096 },
@@ -152,6 +185,11 @@ async function initCamera(deviceId, fallback = true) {
       },
       audio: false,
     });
+    if (request !== cameraRequest) {
+      stream.getTracks().forEach(track => track.stop());
+      return;
+    }
+    mediaStream = stream;
     video.srcObject = mediaStream;
 
     const track = mediaStream.getVideoTracks()[0];
@@ -175,6 +213,7 @@ async function initCamera(deviceId, fallback = true) {
     updateZoomPill();
 
   } catch (err) {
+    if (request !== cameraRequest) return;
     if (deviceId && fallback) {
       await initCamera(previous, false);
       showStatus('Selected lens unavailable. Try Phone camera.', 4000);
@@ -182,13 +221,16 @@ async function initCamera(deviceId, fallback = true) {
     }
     showStatus('Camera unavailable. Try Phone camera.', 0);
   } finally {
-    switching = false;
-    updateShutter();
-    lens.disabled = false;
+    if (request === cameraRequest) {
+      switching = false;
+      updateShutter();
+      lens.disabled = false;
+    }
   }
   if (mediaStream && navigator.mediaDevices.enumerateDevices) {
     try {
       const devices = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && d.deviceId);
+      if (request !== cameraRequest) return;
       lens.replaceChildren(...devices.map((d,i) => new Option(d.label || 'Camera ' + (i+1), d.deviceId)));
       lens.value = mediaStream.getVideoTracks()[0].getSettings().deviceId;
       lens.hidden = devices.length < 2;
@@ -295,6 +337,9 @@ async function fetchAddress(lat, lon) {
       a.state,
     ].filter(Boolean);
     reverseAddress = parts.length ? parts.join(', ') : null;
+    for (const input of [addrInput, document.getElementById('job-address')]) {
+      if (!input.value && !input.defaultValue && document.activeElement !== input) fillAddress(input);
+    }
   } catch (_) { /* silent */ }
   geocodePending = false;
 }
@@ -415,8 +460,23 @@ function initDrag() {
 }
 
 // ─── Address modal ────────────────────────────────────────────────────────────
+function fillAddress(input) {
+  input.value = activeAddress() || '';
+  input.defaultValue = input.value;
+}
+
+function storeAddress(value) {
+  addressOverride = value || null;
+  if (addressOverride) localStorage.setItem('ftc_address_override', addressOverride);
+  else localStorage.removeItem('ftc_address_override');
+}
+
+function commitAddress(input) {
+  if (input.value !== input.defaultValue) storeAddress(input.value.trim());
+}
+
 function openAddrModal() {
-  addrInput.value = activeAddress() || '';
+  fillAddress(addrInput);
   addrModal.classList.remove('hidden');
   setTimeout(() => addrInput.focus(), 50);
 }
@@ -427,14 +487,13 @@ function closeAddrModal() {
 }
 
 function saveAddress() {
-  const val = addrInput.value.trim();
-  addressOverride = val.length ? val : null;
+  commitAddress(addrInput);
   closeAddrModal();
   updateOverlayPreview();
 }
 
 function resetToGpsAddress() {
-  addressOverride = null;
+  storeAddress(null);
   closeAddrModal();
   updateOverlayPreview();
 }
@@ -444,8 +503,7 @@ function openJobModal() {
   jobInput.value  = jobName;
   crewInput.value = crewName;
   const address = document.getElementById('job-address');
-  address.value = addressOverride || '';
-  address.placeholder = reverseAddress || 'Use GPS address';
+  fillAddress(address);
   jobModal.classList.remove('hidden');
   setTimeout(() => jobInput.focus(), 50);
 }
@@ -457,7 +515,7 @@ function closeJobModal() {
 }
 
 function saveJobInfo() {
-  addressOverride = document.getElementById('job-address').value.trim() || null;
+  commitAddress(document.getElementById('job-address'));
   jobName  = jobInput.value.trim();
   crewName = crewInput.value.trim();
   localStorage.setItem('ftc_job_name',  jobName);
@@ -490,14 +548,14 @@ async function restoreGallery() {
   galleryReady = true;
   updateGalleryBadge();
   if (!galleryPanel.classList.contains('hidden')) renderGalleryGrid();
-  document.getElementById('phone-btn').disabled = false;
+  document.getElementById('phone-file').disabled = false;
   updateShutter();
 }
 
 async function capturePhoto(file) {
   if (saving || !galleryReady) return;
   saving = true;
-  const phoneBtn = document.getElementById('phone-btn');
+  const phoneBtn = document.getElementById('phone-file');
   phoneBtn.disabled = true;
   updateShutter();
   captureFlash.style.opacity = '1';

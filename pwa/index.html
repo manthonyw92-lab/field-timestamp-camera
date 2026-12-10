@@ -27,8 +27,10 @@
 
       <div class="camera-tools">
         <select id="lens" aria-label="Camera lens" hidden></select>
-        <button id="phone-btn">Phone camera</button>
-        <input id="phone-file" type="file" accept="image/*" capture="environment" hidden>
+        <label class="phone-control">Phone camera
+          <input id="phone-file" type="file" accept="image/*" capture="environment" aria-label="Phone camera" disabled>
+        </label>
+        <button id="resume-camera" hidden>Resume preview</button>
         <button id="flash-btn" disabled aria-pressed="false">Light</button>
         <button id="bg-btn" title="Change timestamp background">Stamp · Dark</button>
       </div>

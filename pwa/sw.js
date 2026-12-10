@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE = 'ftc-pwa-v3';
+const CACHE = 'ftc-pwa-v4';
 const STATIC = [
   './',
   './index.html',

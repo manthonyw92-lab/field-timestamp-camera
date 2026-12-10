@@ -437,7 +437,7 @@ html, body {
   gap: 6px;
   z-index: 15;
 }
-.camera-tools button, #controls .ctrl-btn:not(.shutter-btn) {
+.camera-tools button, .phone-control, #controls .ctrl-btn:not(.shutter-btn) {
   width: auto;
   min-height: 44px;
   padding: 0 14px;
@@ -473,3 +473,8 @@ html, body {
 
 .camera-tools { max-width: calc(100% - 24px); flex-wrap: wrap; justify-content: flex-end; }
 #lens { max-width: 135px; min-height: 44px; color: white; background: #17202aeb; border-radius: 12px; }
+
+.phone-control { position: relative; display: inline-flex; align-items: center; overflow: hidden; }
+.phone-control input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.phone-control:focus-within { outline: 2px solid white; }
+.phone-control:has(input:disabled) { opacity: .45; }
